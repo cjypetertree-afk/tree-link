@@ -348,6 +348,7 @@ pub struct Environment {
 /// Everything the thread reads. All produced on ordinary threads, replaced whole.
 #[derive(Clone, Debug)]
 pub struct InputSnapshots {
+    pub allow_cross_device_pointer: bool,
     pub mode_switch_in_callback: bool,
     pub capture_reports_key_repeat: bool,
     /// Saved source policy installed before capture starts. Later owner edits

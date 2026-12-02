@@ -5,7 +5,7 @@ impl Router {
         self.screen_local
     }
     pub(super) fn redirect_target(&self, from: DeviceId) -> Option<ScreenPos> {
-        if !self.layout.source_requires_target(from) {
+        if !self.cfg.allow_cross_device_pointer || !self.layout.source_requires_target(from) {
             return None;
         }
         let candidates = self.layout.focus_candidates(from);

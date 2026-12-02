@@ -41,6 +41,9 @@ impl Router {
     /// Move focus without pinning it, including retained hidden screens. Uses
     /// the normal handoff path (held-key/contact cleanup).
     pub fn move_pointer_to(&mut self, target: DeviceId) -> Result<(), FocusLockError> {
+        if !self.cfg.allow_cross_device_pointer && target != self.me() {
+            return Err(FocusLockError::Unavailable);
+        }
         if self.paused || self.fully_paused {
             return Err(FocusLockError::Paused);
         }
@@ -85,6 +88,9 @@ impl Router {
     /// Request a normal handoff followed by a lock at the accepted target epoch.
     /// Success means admitted for delivery; only the target's lock state confirms it.
     pub fn lock_focus_to(&mut self, target: DeviceId) -> Result<(), FocusLockError> {
+        if !self.cfg.allow_cross_device_pointer && target != self.me() {
+            return Err(FocusLockError::Unavailable);
+        }
         if self.paused {
             return Err(FocusLockError::Paused);
         }

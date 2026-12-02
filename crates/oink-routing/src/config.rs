@@ -184,6 +184,11 @@ pub struct RouterConfig {
     pub os: Os,
     pub app_version: String,
     pub settings: RoutingSettings,
+    /// Allow mouse/keyboard focus to cross screen edges or transfer to another device.
+    /// Defaults to `true` for router unit/integration tests; TREE LINK production sets this
+    /// to `false` so every device keeps its cursor strictly on its own screens and remote
+    /// control happens exclusively inside TREE LINK's real-time remote desktop windows.
+    pub allow_cross_device_pointer: bool,
     /// 本机的截获是否上报系统的按键自动重复（已按下的键再次「按下」）。
     ///
     /// - `true`（默认；macOS、Windows backend 都上报）：已按下的键再次按下视为系统的自动重复：发往本机的
@@ -204,6 +209,7 @@ impl RouterConfig {
             os,
             app_version: env!("CARGO_PKG_VERSION").to_string(),
             settings: RoutingSettings::default(),
+            allow_cross_device_pointer: true,
             capture_reports_key_repeat: true,
         }
     }

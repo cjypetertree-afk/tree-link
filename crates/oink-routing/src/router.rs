@@ -2078,7 +2078,7 @@ impl Router {
         if !self.input_ready(dst.screen.device) || self.leave_blocked() {
             self.diagnostic(DecisionKind::Refused, self.refusal_reason(), Some(&dst));
             self.resistance = None;
-            if self.handoff_blocked() {
+            if self.cfg.allow_cross_device_pointer && self.handoff_blocked() {
                 // 拖动中推边：有系统拖拽就接住它交过去。
                 let at = cur.local;
                 self.dnd_push(me, &cur, dst, delta, at);
@@ -2502,6 +2502,11 @@ impl Router {
                 scope,
                 pointer_source,
             } => {
+                if !self.cfg.allow_cross_device_pointer {
+                    self.send_focus_state(from);
+                    self.dnd_focus_enter_ignored(from, epoch, "cross-device pointer disabled");
+                    return;
+                }
                 self.diagnostic_log(line!(), "cursor latency: FocusEnter received", epoch);
                 tracing::debug!(target: "oink_cursor_timing", diagnostic = true, epoch, ?from, ?pos, "cursor latency: FocusEnter received");
                 let me = self.me();
@@ -2645,6 +2650,9 @@ impl Router {
                     self.island();
                     self.rejoin = false;
                 }
+                if !self.cfg.allow_cross_device_pointer {
+                    return;
+                }
                 if let Some(state) = lock_state {
                     self.receive_focus_lock(state);
                 }
@@ -2652,6 +2660,9 @@ impl Router {
                 self.validate_focus_lock_session();
             }
             ControlMsg::FocusResume { epoch, holder, scope } => {
+                if !self.cfg.allow_cross_device_pointer {
+                    return;
+                }
                 self.receive_focus_resume(from, epoch, holder, scope);
             }
             ControlMsg::GameMode {
@@ -2662,6 +2673,9 @@ impl Router {
                 active,
                 cursor_hiding_cause_available,
             } => {
+                if !self.cfg.allow_cross_device_pointer {
+                    return;
+                }
                 self.receive_game_state(
                     from,
                     epoch,
@@ -2674,11 +2688,19 @@ impl Router {
             }
             ControlMsg::LockRemoteWindows(request) => self.receive_windows_lock(from, request),
             ControlMsg::MovePointer { epoch, target } => {
+                if !self.cfg.allow_cross_device_pointer {
+                    return;
+                }
                 if self.holder == self.me() && self.epoch == epoch && self.group_focus_status().participating {
                     let _ = self.move_pointer_to(target);
                 }
             }
-            ControlMsg::FocusLock { state } => self.receive_focus_lock(state),
+            ControlMsg::FocusLock { state } => {
+                if !self.cfg.allow_cross_device_pointer {
+                    return;
+                }
+                self.receive_focus_lock(state);
+            }
             ControlMsg::EntryProtection { state } => self.receive_entry_protection(from, state),
             ControlMsg::LockEscape { held } => {
                 if held != self.lock_escape_sources.contains(&from) {
@@ -2691,6 +2713,9 @@ impl Router {
                 }
             }
             ControlMsg::SetFocusLock { epoch, locked, target } => {
+                if !self.cfg.allow_cross_device_pointer {
+                    return;
+                }
                 if self.holder == self.me()
                     && self.group_focus_status().participating
                     && (epoch == self.epoch
@@ -2709,6 +2734,9 @@ impl Router {
                 }
             }
             ControlMsg::SetGameMode { epoch, mode } => {
+                if !self.cfg.allow_cross_device_pointer {
+                    return;
+                }
                 if self.holder == self.me() && self.epoch == epoch && !self.paused {
                     self.set_game_mode(mode);
                 }
@@ -2718,6 +2746,9 @@ impl Router {
 
     /// 对端通告的焦点（变化时立即发送，周期修复由网络心跳每 2 s 携带）。
     fn on_focus_state(&mut self, from: DeviceId, epoch: u64, holder: DeviceId, scope: Option<FocusScope>, now: Micros) {
+        if !self.cfg.allow_cross_device_pointer {
+            return;
+        }
         if self.layout.source_requires_target(holder) || (from != holder && self.hidden_device(holder)) {
             return;
         }
@@ -2855,6 +2886,9 @@ impl Router {
 
     fn on_input(&mut self, from: DeviceId, origin: DeviceId, hops: u8, msg: InputMsg, now: Micros) {
         if !self.admitted_boots.contains_key(&origin) {
+            return;
+        }
+        if !self.cfg.allow_cross_device_pointer && !matches!(msg, InputMsg::Volume { .. }) {
             return;
         }
         // A receiver can hold local focus while another device supplies input.
@@ -3315,7 +3349,7 @@ impl Router {
             if let Some(p) = self.clamp_move(&from, dx, dy, origin) {
                 self.out.push(Output::Inject(self.pushed_move(&p, dx, dy, origin)));
                 self.pointer = Some(p.clone());
-                if self.handoff_blocked() {
+                if self.cfg.allow_cross_device_pointer && self.handoff_blocked() {
                     // 拖动中推边。
                     if let Some(scale) = self.layout.reference_per_native_unit(&from.screen) {
                         self.dnd_push(origin, &from, r.to, (dx * gain / scale, dy * gain / scale), p.local);
@@ -3831,6 +3865,9 @@ impl Router {
 
     /// `pointer_shortcut` sends the explicit hidden-screen entry (0x1301).
     pub(super) fn hand_off_with_entry(&mut self, dst: ScreenPos, trail_head: Option<Point>, pointer_shortcut: bool) {
+        if !self.cfg.allow_cross_device_pointer {
+            return;
+        }
         self.suspend_focus_lock();
         self.diagnostic_state("departing");
         self.diagnostic(DecisionKind::Handoff, DecisionReason::EdgeCrossed, Some(&dst));
@@ -4410,9 +4447,10 @@ impl Router {
                 || self.dnd_leaving())
     }
 
-    /// 通往其他设备的边是墙：拖动中（`handoff_blocked`）、锁定当前焦点、共享暂停。
+    /// 通往其他设备的边是墙：跨设备移出禁用、拖动中（`handoff_blocked`）、锁定当前焦点、共享暂停。
     fn leave_blocked(&self) -> bool {
-        (self.game_mode().active && !self.pointer_lock_escape_held())
+        !self.cfg.allow_cross_device_pointer
+            || (self.game_mode().active && !self.pointer_lock_escape_held())
             || (self.locked() && !self.pointer_lock_escape_held())
             || self.system_clip_blocks_exit()
             || self.paused

@@ -214,9 +214,11 @@ impl Node {
         let trace_wake = main.notifier();
         trace.set_wake(trace_wake.clone());
         oink_input::native_lifecycle::set_wake(trace_wake);
+        let allow_cross_device_pointer = !self.inner.native_services;
         let (input, notices) = InputThread::start(
             links.boot(),
             InputSnapshots {
+                allow_cross_device_pointer,
                 mode_switch_in_callback: self.inner.mode_switch_in_callback,
                 capture_reports_key_repeat: self.inner.capture_reports_key_repeat,
                 local_input_transform: settings.input_transform.clone(),
@@ -248,7 +250,9 @@ impl Node {
             group.clone(),
             input,
             notices,
-            !inject_blocked(&self.inner.input_backend.permissions()) && injection != Some(false),
+            allow_cross_device_pointer
+                && !inject_blocked(&self.inner.input_backend.permissions())
+                && injection != Some(false),
             input_port,
         )];
         let (clip_port, cache_port, dnd_port) = match content {

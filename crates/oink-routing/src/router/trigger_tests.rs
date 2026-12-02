@@ -1296,3 +1296,73 @@ fn passive_entry_topology_damps_departure_channel_even_with_gap_travel() {
         assert!(r.resistance.is_some(), "gap={gap}");
     }
 }
+
+#[test]
+fn cross_device_pointer_disabled_blocks_all_handoffs_and_remote_entry() {
+    for gap in [false, true] {
+        let (mut r, _) = setup(false, gap, SpeedMode::Physical);
+        r.cfg.allow_cross_device_pointer = false;
+        r.set_cursor(Point::new(999.5, 500.));
+        let disp = r.on_local_event(
+            &CapturedEvent {
+                event: InputEvent::PointerDelta { dx: 80., dy: 0. },
+                source: SourceKind::Mouse,
+                physical: true,
+                time_us: 10,
+                cursor: Some(Point::new(999.9, 500.)),
+            },
+            10,
+        );
+        assert_eq!(disp, Disposition::Pass, "gap={gap}");
+        assert_eq!(r.holder, A, "cursor must never leave local device");
+        assert!(!r.pointer_in_gap(), "gap travel must stay disabled");
+        assert!(
+            !r.drain_outputs()
+                .iter()
+                .any(|o| matches!(o, Output::Send { msg: Message::Control(ControlMsg::FocusEnter { .. }), .. })),
+            "must never send FocusEnter"
+        );
+        assert_eq!(r.move_pointer_to(B), Err(FocusLockError::Unavailable));
+        assert_eq!(r.lock_focus_to(B), Err(FocusLockError::Unavailable));
+
+        // Even if an older peer sends FocusEnter / FocusState / Motion, ignore it and keep local focus.
+        r.input_message(
+            B,
+            Message::Control(ControlMsg::FocusEnter {
+                epoch: 5,
+                display: "screen".into(),
+                pos: Point::new(50., 50.),
+                scope: None,
+                pointer_source: None,
+            }),
+            20,
+        );
+        r.input_message(
+            B,
+            Message::Control(ControlMsg::FocusState {
+                epoch: 6,
+                holder: B,
+                scope: None,
+                session: None,
+                lock_state: None,
+            }),
+            21,
+        );
+        r.input_message(
+            B,
+            Message::Input(InputMsg::Motion {
+                seq: 1,
+                dx: 0.1,
+                dy: 0.1,
+            }),
+            22,
+        );
+        assert_eq!(r.holder, A, "older peer must not steal local focus");
+        assert!(
+            !r.drain_outputs()
+                .iter()
+                .any(|o| matches!(o, Output::Inject(_))),
+            "older peer must not inject KVM motion"
+        );
+    }
+}

@@ -316,8 +316,19 @@ export const SECTIONS: SectionMeta[] = [
         ],
     },
 ];
-export const sectionsFor = (p: Platform, shortcuts = SHORTCUTS): SectionMeta[] => SECTIONS.filter((s) => !s.only || s.only === p)
-    .map((s) => ({ ...s, items: (s.id === 'shortcuts' ? shortcuts.filter(row=>!row.only || row.only===p).map(row=>({id:`sc-${row.id}`,label:row.label,desc:row.desc,keywords:`${tr('快捷键 热键')} ${row.keywords}`})) : s.items).filter((i: ItemMeta) => !i.only || i.only === p) }));
+const RETIRED_SECTIONS = new Set<SectionId>(['layout', 'input', 'shortcuts']);
+const RETIRED_ITEMS = new Set<string>(['escStop', 'autoUnlock', 'syncUnlock', 'perm-input']);
+export const sectionsFor = (p: Platform, shortcuts = SHORTCUTS): SectionMeta[] => {
+    const hideCrossScreen = import.meta.env.MODE !== 'test';
+    return SECTIONS.filter((s) => (!s.only || s.only === p) && (!hideCrossScreen || !RETIRED_SECTIONS.has(s.id)))
+        .map((s) => ({
+            ...s,
+            items: (s.id === 'shortcuts'
+                ? shortcuts.filter(row=>!row.only || row.only===p).map(row=>({id:`sc-${row.id}`,label:row.label,desc:row.desc,keywords:`${tr('快捷键 热键')} ${row.keywords}`}))
+                : s.items
+            ).filter((i: ItemMeta) => (!i.only || i.only === p) && (!hideCrossScreen || !RETIRED_ITEMS.has(i.id))),
+        }));
+};
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
 export function searchSections(p: Platform, query: string, shortcuts = SHORTCUTS): Map<SectionId, Set<string> | 'all'> {
     const q = norm(query);

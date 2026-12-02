@@ -135,6 +135,7 @@ async fn start_with(old_relay: bool, hold_headers: bool) -> Vec<Running> {
         let backend = Arc::new(oink_test_support::input::FakeInput::new());
         let inject = crate::threads::inject::start_with_backend(backend, Box::new(|_| {})).unwrap();
         let snapshots = InputSnapshots {
+            allow_cross_device_pointer: true,
             mode_switch_in_callback: true,
             capture_reports_key_repeat: false,
             local_input_transform: oink_foundation::input_transform::InputTransform::initial(std::env::consts::OS),

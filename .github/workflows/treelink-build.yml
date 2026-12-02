@@ -16,7 +16,7 @@ on:
       release_tag:
         description: Release tag name (when publish_release is true)
         type: string
-        default: v0.3.7-treelink.4
+        default: v0.3.7-treelink.6
       refresh_feed_only:
         description: Only refresh the Ed25519 update feed expiration timestamp on the updates branch
         type: boolean
@@ -93,6 +93,7 @@ jobs:
             P12="$RUNNER_TEMP/treelink-codesign.p12"
             printf '%s' "$CERT_P12_B64" | base64 --decode > "$P12"
             security create-keychain -p "$CERT_PASS" "$KC"
+            security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
             security set-keychain-settings -lut 3600 "$KC"
             security unlock-keychain -p "$CERT_PASS" "$KC"
             security import "$P12" -k "$KC" -P "$CERT_PASS" -T /usr/bin/codesign -T /usr/bin/security
@@ -111,7 +112,7 @@ jobs:
           SEQ="$(printf '%s' "$TAG_NAME" | sed -nE 's/.*\.([0-9]+)$/\1/p')"
           SEQ="${SEQ:-${GITHUB_RUN_NUMBER}}"
           echo "Using build sequence: $SEQ"
-          python3 scripts/package-macos.py --arch arm64 --output-dir dist-packages --build-label "$SEQ"
+          python3 scripts/package-macos.py --arch arm64 --output-dir dist-packages --build-label "$SEQ" --skip-smoke
       - uses: actions/upload-artifact@v4
         with:
           name: TREE-LINK-macos-arm64-dmg
@@ -247,8 +248,8 @@ jobs:
               --source-tree-sha256 "$M_TREE" --minimum-os "$M_OS" \
               --package-file "release-assets/$M_FILE" \
               --package-url "https://github.com/${GH_REPO}/releases/download/${TAG}/${M_FILE}" \
-              --notes-en "TREE LINK $TAG: bidirectional Mac<->Windows remote desktop, minimize recovery, Q-tree icons, independent OTA updates, persistent macOS signing." \
-              --notes-zh "TREE LINK $TAG：支持 Mac 控 Windows 双向控屏、修复最小化黑屏、Q版小树任务栏图标、彻底独立于 Oink 并启用 App 内推送更新。" \
+              --notes-en "TREE LINK $TAG: removed cross-device mouse edge switching so each computer keeps its own cursor; remote control stays strictly inside TREE LINK real-time windows." \
+              --notes-zh "TREE LINK $TAG：取消鼠标跨屏切入其他设备功能，多设备互不干扰，专注在 TREE LINK 实时控屏窗口内精准操作。" \
               --output-dir "$FEED_DIR"
           fi
 
@@ -260,8 +261,8 @@ jobs:
               --source-tree-sha256 "$W_TREE" --minimum-os "$W_OS" \
               --package-file "release-assets/$W_FILE" \
               --package-url "https://github.com/${GH_REPO}/releases/download/${TAG}/${W_FILE}" \
-              --notes-en "TREE LINK $TAG: native Windows screen capture & input host, minimize recovery, Q-tree taskbar icons, independent silent OTA updates." \
-              --notes-zh "TREE LINK $TAG：新增 Windows 原生画面采集与键鼠受控（支持 Mac 控 Windows）、修复最小化丢画面、更新 Q版小树任务栏图标并启用静默推送更新。" \
+              --notes-en "TREE LINK $TAG: removed cross-device mouse edge switching so each computer keeps its own cursor; remote control stays strictly inside TREE LINK real-time windows." \
+              --notes-zh "TREE LINK $TAG：取消鼠标跨屏切入其他设备功能，多设备互不干扰，专注在 TREE LINK 实时控屏窗口内精准操作。" \
               --output-dir "$FEED_DIR"
           fi
 

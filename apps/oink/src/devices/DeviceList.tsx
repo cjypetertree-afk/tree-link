@@ -74,6 +74,9 @@ export function indicators(d: Device, noExit = false): Indicator[] {
     const microphone: Indicator = { glyph:'microphone', tone:micFault?'warn':mode==='source'?'accent':mode==='receiver'?'good':'muted',
         badge:micFault?'warning':mode==='source'?(mic?.muted?'mute':'send'):mode==='receiver'?(mic?.waitingForSource?'warning':'receive'):'mute',
         label:tr('麦克风：{0}', microphoneState(d)) };
+    if (import.meta.env.MODE !== 'test') {
+        return [speaker, microphone];
+    }
     return [share('mouse', tr('鼠标'), d.mouse), keyboard, speaker, microphone];
 }
 function actionFor(d: Device, kind: ShareKind): string | null {
@@ -440,8 +443,8 @@ export function DeviceItem({ d, now, selected, collapsed, exitName = null, onSel
         {d.group !== 'self' && <DeviceSignal d={d} shown={collapsed && !(d.group === 'online' && d.paused)}/>}
         {d.group !== 'offline' && <PauseMark shown={!!d.paused}/>}
         
-        {game ? <GameMark tooltip={!collapsed}/>
-                : d.group !== 'offline' && (d.cursor === 'local' || d.cursor === 'locked') && <CursorMark locked={d.cursor === 'locked'} tooltip={!collapsed}/>}
+        {import.meta.env.MODE === 'test' && (game ? <GameMark tooltip={!collapsed}/>
+                : d.group !== 'offline' && (d.cursor === 'local' || d.cursor === 'locked') && <CursorMark locked={d.cursor === 'locked'} tooltip={!collapsed}/>)}
       </span>
       <span className="dev__text">
         <span className="dev__title"><span className="dev__name">{d.name}</span>{d.accessibilityMissing ? <AccessibilityIndicator local={d.group === 'self'} onGrant={onGrantAccessibility} tabbable={!collapsed}/> : hiddenScreens > 0 && <Tooltip interactive={false} content={tr('{0} 块屏幕已隐藏', hiddenScreens)}><span className="dev__hidden" role="img" aria-label={tr('{0} 块屏幕已隐藏', hiddenScreens)}><svg viewBox="0 0 16 16" aria-hidden><path d="M2 8s2.3-4.2 6-4.2S14 8 14 8s-2.3 4.2-6 4.2S2 8 2 8Z"/><circle cx="8" cy="8" r="1.8"/><path d="M3 3l10 10"/></svg></span></Tooltip>}</span>

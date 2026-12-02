@@ -203,6 +203,7 @@ impl Driver {
             Os::Other
         };
         let mut config = RouterConfig::new(boot, "", os);
+        config.allow_cross_device_pointer = snapshots.allow_cross_device_pointer;
         config.capture_reports_key_repeat = snapshots.capture_reports_key_repeat;
         let online = BTreeSet::from([local]);
         let mut router = Router::new(config, Arc::new(layout.topology.with_online(online.clone())));
@@ -545,7 +546,10 @@ impl Driver {
             return;
         }
         self.status_dirty = false;
-        let opening = self.adapter.opening_state(self.controllable).to_vec();
+        let opening = self
+            .adapter
+            .opening_state(self.controllable && self.snapshots.allow_cross_device_pointer)
+            .to_vec();
         if *self.shared.opening.load() != opening {
             self.shared.opening.publish(opening);
         }
@@ -1118,7 +1122,10 @@ impl Driver {
                 self.adapter
                     .router_mut()
                     .set_touchpad_contacts(self.inject.backend().touchpad_contacts());
-                for mut message in self.adapter.opening_state(self.controllable) {
+                for mut message in self
+                    .adapter
+                    .opening_state(self.controllable && self.snapshots.allow_cross_device_pointer)
+                {
                     let admission = self.pairs[&peer].admission.as_ref().expect("admitted writer");
                     if let Message::Control(ControlMsg::InputCapability { touchpad_contacts, .. }) = &mut message
                         && !admission.contacts()
@@ -2637,7 +2644,8 @@ impl CaptureLoop for Driver {
             && self.adapter.router().needs_session_idle_refresh()
     }
     fn capture_requested(&self) -> bool {
-        self.inject.backend().input_safety().active()
+        self.snapshots.allow_cross_device_pointer
+            && self.inject.backend().input_safety().active()
             && self.capture_initialized
             && !self.paused
             && !self.inject.suspended()
