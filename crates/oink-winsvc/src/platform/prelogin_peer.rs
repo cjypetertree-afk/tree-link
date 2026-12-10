@@ -8,12 +8,14 @@ pub(super) fn pin(source: &Source) -> io::Result<Handle> {
     let expected = source.identity;
     // SAFETY: query/synchronize handles pin both identities against PID reuse.
     let process =
-        Handle::new(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, 0, expected.pid) })?;
+        Handle::new(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, 0, expected.pid) })
+            .map_err(|e| context("OpenProcess(pin child)", e))?;
     // SAFETY: query/synchronize only; pins the service creation identity.
     let parent =
-        Handle::new(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, 0, expected.parent) })?;
+        Handle::new(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, 0, expected.parent) })
+            .map_err(|e| context("OpenProcess(pin parent)", e))?;
     let path = security::image(process.0)?;
-    security::protected_file(&path)?;
+    security::protected_file(&path).map_err(|e| context("pin route image/ACL", e))?;
     let process_token = token(process.0)?;
     let sid = security::sid_bytes(process_token.0)?;
     let mut session = 0;
@@ -35,9 +37,9 @@ pub(super) fn pin(source: &Source) -> io::Result<Handle> {
     let protected = path
         .as_os_str()
         .eq_ignore_ascii_case(security::install_dir()?.join("oink.exe").as_os_str());
-    let authorized = if let Some(owner) = &source.user_sid {
+    if let Some(owner) = &source.user_sid {
         let origin = console::user_token(expected.session)?;
-        crate::console_policy::user_source(
+        if !crate::console_policy::user_source(
             expected,
             actual,
             owner,
@@ -45,15 +47,22 @@ pub(super) fn pin(source: &Source) -> io::Result<Handle> {
             backend::token_uiaccess(process_token.0)? == 1,
             protected,
             alive,
-        ) && security::sid_bytes(origin.0)? == *owner
-            && source.logon == Some(console::logon(process_token.0)?)
-            && source.logon == Some(console::logon(origin.0)?)
-            && source.owner_sid == *owner
-    } else {
-        source.logon.is_none() && expected.accepts(actual, system, protected, alive)
-    };
-    if !authorized || expected.parent != service_peer::installed_pid()? {
-        return Err(denied());
+        ) {
+            return Err(context("pin user route identity", denied()));
+        }
+        if security::sid_bytes(origin.0)? != *owner || source.owner_sid != *owner {
+            return Err(context("pin user route SID", denied()));
+        }
+        if source.logon != Some(console::logon(process_token.0)?)
+            || source.logon != Some(console::logon(origin.0)?)
+        {
+            return Err(context("pin user route logon", denied()));
+        }
+    } else if source.logon.is_some() || !expected.accepts(actual, system, protected, alive) {
+        return Err(context("pin prelogin route identity", denied()));
+    }
+    if expected.parent != service_peer::installed_pid()? {
+        return Err(context("pin route parent SCM mismatch", denied()));
     }
     Ok(process)
 }

@@ -7,15 +7,15 @@ import { StartupPanel } from './StartupPanel';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const cases = [
-  ['waiting: CreateFileW os error 231','正在等待 Oink 服务启动…','Waiting for the Oink service to start…',false,false],
-  ['startup_missing: 1060','Oink 服务没有安装',"The Oink service isn't installed",false,true],
-  ['startup_stopped: 1067','Oink 服务已停止','The Oink service is stopped',true,false],
-  ['startup_disabled: 1058','Oink 服务已被禁用','The Oink service is disabled',true,false],
-  ['startup_session: WTSDisconnected','请在这台电脑前登录后使用','Sign in at this PC to use Oink',true,false],
+  ['waiting: CreateFileW os error 231','正在等待 TREE LINK 服务启动…','Waiting for the TREE LINK service to start…',false,false],
+  ['startup_missing: 1060','TREE LINK 服务没有安装',"The TREE LINK service isn't installed",false,true],
+  ['startup_stopped: 1067','TREE LINK 服务已停止','The TREE LINK service is stopped',true,false],
+  ['startup_disabled: 1058','TREE LINK 服务已被禁用','The TREE LINK service is disabled',true,false],
+  ['startup_session: WTSDisconnected','请在这台电脑前登录后使用','Sign in at this PC to use TREE LINK',true,false],
   ['oink_update_in_progress','上次更新没有完成',"The last update didn't finish",true,true],
   ['rdp','远程桌面期间共享已暂停','Sharing is paused during Remote Desktop',false,false],
-  ['backend_exited:123','Oink 后台启动后意外退出',"Oink's background process quit unexpectedly",true,false],
-  ['input service identity verification failed','Oink 服务身份验证失败','Oink service identity verification failed',false,false],
+  ['backend_exited:123','TREE LINK 后台启动后意外退出',"TREE LINK's background process quit unexpectedly",true,false],
+  ['input service identity verification failed','TREE LINK 服务身份验证失败','TREE LINK service identity verification failed',false,false],
 ] as const;
 for (const zh of [true,false]) {
   it.each(cases)('renders %s and discloses its raw diagnostic on demand (' + (zh?'zh':'en') + ')', async (raw, cn, en, retry, download) => {

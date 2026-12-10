@@ -139,7 +139,10 @@ fn acl_safe(path: &Path) -> io::Result<()> {
 }
 pub(super) fn protected_file(path: &Path) -> io::Result<()> {
     let dir = install_dir()?;
-    if path.parent() != Some(dir.as_path()) {
+    if !path
+        .parent()
+        .is_some_and(|parent| parent.as_os_str().eq_ignore_ascii_case(dir.as_os_str()))
+    {
         return Err(denied());
     }
     let mut prefix = PathBuf::new();

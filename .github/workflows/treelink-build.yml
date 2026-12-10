@@ -16,7 +16,7 @@ on:
       release_tag:
         description: Release tag name (when publish_release is true)
         type: string
-        default: v0.3.7-treelink.6
+        default: v0.3.7-treelink.20
       refresh_feed_only:
         description: Only refresh the Ed25519 update feed expiration timestamp on the updates branch
         type: boolean
@@ -248,8 +248,8 @@ jobs:
               --source-tree-sha256 "$M_TREE" --minimum-os "$M_OS" \
               --package-file "release-assets/$M_FILE" \
               --package-url "https://github.com/${GH_REPO}/releases/download/${TAG}/${M_FILE}" \
-              --notes-en "TREE LINK $TAG: removed cross-device mouse edge switching so each computer keeps its own cursor; remote control stays strictly inside TREE LINK real-time windows." \
-              --notes-zh "TREE LINK $TAG：取消鼠标跨屏切入其他设备功能，多设备互不干扰，专注在 TREE LINK 实时控屏窗口内精准操作。" \
+              --notes-en "TREE LINK $TAG: removed cross-device mouse edge switching, fixed Windows OinkInput identity verification failure after clock sync, and cleaned up startup diagnostics." \
+              --notes-zh "TREE LINK $TAG：取消鼠标跨屏切入其他设备功能、修复 Windows 系统校时/时钟回拨导致 OinkInput 身份验证失败的问题，并清理启动诊断文案。" \
               --output-dir "$FEED_DIR"
           fi
 
@@ -261,8 +261,8 @@ jobs:
               --source-tree-sha256 "$W_TREE" --minimum-os "$W_OS" \
               --package-file "release-assets/$W_FILE" \
               --package-url "https://github.com/${GH_REPO}/releases/download/${TAG}/${W_FILE}" \
-              --notes-en "TREE LINK $TAG: removed cross-device mouse edge switching so each computer keeps its own cursor; remote control stays strictly inside TREE LINK real-time windows." \
-              --notes-zh "TREE LINK $TAG：取消鼠标跨屏切入其他设备功能，多设备互不干扰，专注在 TREE LINK 实时控屏窗口内精准操作。" \
+              --notes-en "TREE LINK $TAG: removed cross-device mouse edge switching, fixed Windows OinkInput identity verification failure after clock sync, and cleaned up startup diagnostics." \
+              --notes-zh "TREE LINK $TAG：取消鼠标跨屏切入其他设备功能、修复 Windows 系统校时/时钟回拨导致 OinkInput 身份验证失败的问题，并清理启动诊断文案。" \
               --output-dir "$FEED_DIR"
           fi
 

@@ -917,8 +917,21 @@ pub fn verify_entry() -> io::Result<Entry> {
     }
     // SAFETY: query/synchronize handle pins the parent for the process lifetime.
     let parent = Handle::new(unsafe { OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, 0, parent_id) })?;
-    if created(parent.0)? > created(me)? {
-        return Err(context("pre-login parent creation order", denied()));
+    // SAFETY: pinned live parent handle; verify liveness and protected service image
+    // instead of comparing wall-clock FILETIME values that invert after NTP backward steps.
+    if unsafe { WaitForSingleObject(parent.0, 0) } != WAIT_TIMEOUT {
+        return Err(context("pre-login parent is not alive", denied()));
+    }
+    let parent_path = security::image(parent.0)?;
+    if !parent_path
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("oink-service.exe"))
+    {
+        return Err(context("pre-login parent image name", denied()));
+    }
+    security::protected_file(&parent_path).map_err(|e| context("protected pre-login parent image", e))?;
+    if created(parent.0)? == 0 || created(me)? == 0 {
+        return Err(context("pre-login process creation timestamp", denied()));
     }
     // SAFETY: the service created this SYSTEM-only event before the process.
     let stop = Handle::new(unsafe { OpenEventW(SYNCHRONIZE, 0, stop_event_name(id).as_ptr()) })

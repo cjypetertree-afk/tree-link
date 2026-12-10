@@ -10,6 +10,12 @@ pub(crate) struct Identity {
 }
 impl Identity {
     pub(crate) fn accepts(self, actual: Self, system: bool, protected: bool, alive: bool) -> bool {
+        // Windows `GetProcessTimes` records UTC wall-clock FILETIME, not monotonic time.
+        // If CMOS/RTC or NTP steps the wall clock backwards between OinkInput boot and
+        // child launch, `parent_created` can legitimately exceed `created`. Anti-PID-reuse
+        // security still holds because `self` is minted solely by OinkInput from its own
+        // live handles, `self == actual` pins both exact 64-bit timestamps, and `alive`
+        // plus SCM `installed_pid` verify both processes remain live.
         system
             && protected
             && alive
@@ -18,7 +24,8 @@ impl Identity {
             && self.session != 0
             && self.session != u32::MAX
             && self.parent != 0
-            && self.parent_created < self.created
+            && self.created != 0
+            && self.parent_created != 0
     }
 }
 
@@ -53,6 +60,42 @@ mod tests {
         ] {
             assert!(!expected.accepts(other, true, true, true));
         }
+    }
+
+    #[test]
+    fn wall_clock_step_backward_still_accepts_broker_pinned_identity() {
+        // e.g. OinkInput booted with CMOS year 2199 before NTP corrected system time to 2026.
+        let expected = Identity {
+            pid: 42,
+            session: 1,
+            created: 134_150_000_000_000_000,
+            parent: 7704,
+            parent_created: 188_793_000_000_000_000,
+        };
+        assert!(expected.accepts(expected, true, true, true));
+        assert!(!Identity { created: 0, ..expected }.accepts(Identity { created: 0, ..expected }, true, true, true));
+        assert!(!Identity {
+            parent_created: 0,
+            ..expected
+        }
+        .accepts(
+            Identity {
+                parent_created: 0,
+                ..expected
+            },
+            true,
+            true,
+            true
+        ));
+        assert!(!expected.accepts(
+            Identity {
+                parent_created: expected.parent_created + 1,
+                ..expected
+            },
+            true,
+            true,
+            true
+        ));
     }
 }
 
